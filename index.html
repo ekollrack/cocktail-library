@@ -4,7 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="AnnStrength. — Good company. Generous pours. A collection of favorite cocktails made for sharing.">
-  <meta name="theme-color" content="#f7f3eb">
+  <meta name="theme-color" content="#f8f2e9">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AnnStrength. | Good company. Generous pours.">
+  <meta property="og:description" content="A collection of favorite cocktails, made for sharing.">
   <title>AnnStrength. | Good company. Generous pours.</title>
 
   <link rel="icon" type="image/svg+xml" href="cocktail-glass.svg">
@@ -69,38 +72,41 @@
 
       <div class="filters">
         <div class="search-box">
-          <span>⌕</span>
+          <span aria-hidden="true">⌕</span>
           <input
             type="search"
             id="search-input"
-            placeholder="Search cocktails or ingredients..."
-            aria-label="Search cocktails or ingredients"
+            placeholder="Search by cocktail or ingredient"
+            aria-label="Search by cocktail or ingredient"
           >
         </div>
-
-        <select id="spirit-filter" aria-label="Filter by spirit">
-          <option value="All">All spirits</option>
-          <option value="Gin">Gin</option>
-          <option value="Vodka">Vodka</option>
-          <option value="Tequila">Tequila</option>
-          <option value="Rum">Rum</option>
-          <option value="Whisky">Whisky</option>
-          <option value="Bourbon">Bourbon</option>
-          <option value="Spritz">Spritz</option>
-        </select>
 
         <select id="sort-filter" aria-label="Sort cocktails">
           <option value="az">Name: A–Z</option>
           <option value="za">Name: Z–A</option>
           <option value="spirit">Spirit</option>
         </select>
+
+        <button type="button" class="surprise-button" id="surprise-button">
+          Surprise me
+        </button>
       </div>
+
+      <div
+        class="spirit-chips"
+        id="spirit-chips"
+        role="group"
+        aria-label="Filter by spirit"
+      ></div>
 
       <div class="recipe-grid" id="recipe-grid"></div>
 
-      <p class="empty-message" id="empty-message" hidden>
-        No cocktails found. Try another search or filter!
-      </p>
+      <div class="empty-message" id="empty-message" hidden>
+        <p>No cocktails match that search.</p>
+        <button type="button" class="view-button" id="clear-filters">
+          Clear search and filters
+        </button>
+      </div>
     </section>
 
     <section class="about" id="about">
@@ -134,7 +140,7 @@
       <span>AnnStrength.</span>
     </a>
 
-    <span>Good company. Generous pours.</span>
+    <span>Good company. Generous pours. Please drink responsibly.</span>
   </footer>
 
   <div class="modal-backdrop" id="recipe-modal" hidden>
@@ -159,7 +165,7 @@
       <ul id="modal-ingredients"></ul>
 
       <h3>Instructions</h3>
-      <p id="modal-instructions"></p>
+      <ol id="modal-instructions"></ol>
     </div>
   </div>
 </body>

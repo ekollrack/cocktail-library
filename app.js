@@ -1,11 +1,14 @@
 const recipeGrid = document.getElementById("recipe-grid");
 const searchInput = document.getElementById("search-input");
-const spiritFilter = document.getElementById("spirit-filter");
+const spiritChips = document.getElementById("spirit-chips");
 const sortFilter = document.getElementById("sort-filter");
+const surpriseButton = document.getElementById("surprise-button");
 const recipeCount = document.getElementById("recipe-count");
 const emptyMessage = document.getElementById("empty-message");
+const clearFiltersButton = document.getElementById("clear-filters");
 
 const recipeModal = document.getElementById("recipe-modal");
+const recipeModalBox = recipeModal.querySelector(".recipe-modal");
 const closeModal = document.getElementById("close-modal");
 
 const modalMeta = document.getElementById("modal-meta");
@@ -15,21 +18,62 @@ const modalNotes = document.getElementById("modal-notes");
 const modalIngredients = document.getElementById("modal-ingredients");
 const modalInstructions = document.getElementById("modal-instructions");
 
+let selectedSpirit = "All";
+let returnFocusTo = null;
+
+// Spirit buttons are built from the recipes, so they always match the collection
+function buildSpiritChips() {
+  const preferredOrder = ["Gin", "Vodka", "Rum", "Tequila", "Spritz"];
+  const spiritsInUse = [...new Set(recipes.map(function (recipe) {
+    return recipe.spirit;
+  }))];
+
+  const spirits = preferredOrder
+    .filter(function (spirit) {
+      return spiritsInUse.includes(spirit);
+    })
+    .concat(
+      spiritsInUse
+        .filter(function (spirit) {
+          return !preferredOrder.includes(spirit);
+        })
+        .sort()
+    );
+
+  for (const spirit of ["All"].concat(spirits)) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.dataset.spirit = spirit;
+    chip.textContent = spirit;
+    spiritChips.appendChild(chip);
+  }
+
+  updateChips();
+}
+
+function updateChips() {
+  for (const chip of spiritChips.querySelectorAll(".chip")) {
+    chip.setAttribute(
+      "aria-pressed",
+      chip.dataset.spirit === selectedSpirit ? "true" : "false"
+    );
+  }
+}
+
 // Display the cocktail cards
 function displayRecipes(filteredRecipes) {
   recipeGrid.innerHTML = "";
 
-  recipeCount.textContent = `${filteredRecipes.length} cocktails`;
+  const total = filteredRecipes.length;
+  recipeCount.textContent = `${total} ${total === 1 ? "cocktail" : "cocktails"}`;
 
-  if (filteredRecipes.length === 0) {
-    emptyMessage.hidden = false;
-  } else {
-    emptyMessage.hidden = true;
-  }
+  emptyMessage.hidden = total !== 0;
 
   for (const recipe of filteredRecipes) {
     const card = document.createElement("article");
     card.className = "recipe-card";
+    card.dataset.id = recipe.id;
 
     card.innerHTML = `
       <div class="recipe-image">
@@ -39,7 +83,8 @@ function displayRecipes(filteredRecipes) {
       <div class="recipe-info">
         <div class="recipe-meta">${recipe.spirit}</div>
         <h3>${recipe.name}</h3>
-        <button class="view-button" data-id="${recipe.id}">
+        <p class="recipe-glass">${recipe.glassware}</p>
+        <button class="view-button" type="button" aria-label="View recipe for ${recipe.name}">
           View recipe →
         </button>
       </div>
@@ -47,27 +92,26 @@ function displayRecipes(filteredRecipes) {
 
     recipeGrid.appendChild(card);
   }
-
-  // Add a click event to each recipe button
-  const recipeButtons = document.querySelectorAll(".view-button");
-
-  for (const button of recipeButtons) {
-    button.addEventListener("click", function () {
-      const recipeId = Number(button.dataset.id);
-      openRecipe(recipeId);
-    });
-  }
 }
+
+// Clicking anywhere on a card opens its recipe
+recipeGrid.addEventListener("click", function (event) {
+  const card = event.target.closest(".recipe-card");
+
+  if (!card) {
+    return;
+  }
+
+  openRecipe(Number(card.dataset.id), card.querySelector(".view-button"));
+});
 
 // Search, filter, and sort recipes
 function filterRecipes() {
   const searchText = searchInput.value.toLowerCase().trim();
-  const selectedSpirit = spiritFilter.value;
   const selectedSort = sortFilter.value;
 
   let filteredRecipes = [];
 
-  // Find recipes that match the search and spirit filter
   for (const recipe of recipes) {
     const searchableText = (
       recipe.name + " " +
@@ -77,8 +121,12 @@ function filterRecipes() {
       (recipe.notes || "")
     ).toLowerCase();
 
-    const matchesSearch = searchableText.includes(searchText);
-
+    // Every word typed must appear somewhere in the recipe
+    const matchesSearch = searchText
+      .split(/\s+/)
+      .every(function (word) {
+        return searchableText.includes(word);
+      });
     const matchesSpirit =
       selectedSpirit === "All" || recipe.spirit === selectedSpirit;
 
@@ -87,7 +135,6 @@ function filterRecipes() {
     }
   }
 
-  // Sort matching recipes
   if (selectedSort === "az") {
     filteredRecipes.sort(function (a, b) {
       return a.name.localeCompare(b.name);
@@ -116,7 +163,7 @@ function filterRecipes() {
 }
 
 // Open a recipe popup
-function openRecipe(recipeId) {
+function openRecipe(recipeId, focusAfterClose) {
   const recipe = recipes.find(function (item) {
     return item.id === recipeId;
   });
@@ -125,12 +172,13 @@ function openRecipe(recipeId) {
     return;
   }
 
+  returnFocusTo = focusAfterClose || null;
+
   modalMeta.textContent = recipe.spirit;
   modalTitle.textContent = recipe.name;
   modalGlassware.textContent = recipe.glassware;
-  modalInstructions.textContent = recipe.instructions;
 
-  // Display an optional recipe note
+  // Optional recipe note
   if (recipe.notes) {
     modalNotes.textContent = recipe.notes;
     modalNotes.hidden = false;
@@ -139,7 +187,7 @@ function openRecipe(recipeId) {
     modalNotes.hidden = true;
   }
 
-  // Add ingredients to the popup
+  // Ingredients
   modalIngredients.innerHTML = "";
 
   for (const ingredient of recipe.ingredients) {
@@ -148,16 +196,31 @@ function openRecipe(recipeId) {
     modalIngredients.appendChild(listItem);
   }
 
+  // Step-by-step instructions
+  modalInstructions.innerHTML = "";
+
+  for (const step of recipe.instructions) {
+    const listItem = document.createElement("li");
+    listItem.textContent = step;
+    modalInstructions.appendChild(listItem);
+  }
+
   recipeModal.hidden = false;
+  recipeModalBox.scrollTop = 0;
   document.body.style.overflow = "hidden";
 
   closeModal.focus();
 }
 
-// Close the recipe popup
+// Close the recipe popup and put focus back where it was
 function hideRecipe() {
   recipeModal.hidden = true;
   document.body.style.overflow = "";
+
+  if (returnFocusTo) {
+    returnFocusTo.focus();
+    returnFocusTo = null;
+  }
 }
 
 closeModal.addEventListener("click", hideRecipe);
@@ -169,17 +232,53 @@ recipeModal.addEventListener("click", function (event) {
   }
 });
 
-// Close the popup with the Escape key
+// Keyboard: Escape closes the popup, and Tab stays inside it
 document.addEventListener("keydown", function (event) {
-  if (event.key === "Escape" && !recipeModal.hidden) {
+  if (recipeModal.hidden) {
+    return;
+  }
+
+  if (event.key === "Escape") {
     hideRecipe();
+  }
+
+  if (event.key === "Tab") {
+    event.preventDefault();
+    closeModal.focus();
   }
 });
 
-// Update results whenever a control changes
+// Spirit buttons
+spiritChips.addEventListener("click", function (event) {
+  const chip = event.target.closest(".chip");
+
+  if (!chip) {
+    return;
+  }
+
+  selectedSpirit = chip.dataset.spirit;
+  updateChips();
+  filterRecipes();
+});
+
+// Surprise me: open a random recipe
+surpriseButton.addEventListener("click", function () {
+  const randomRecipe = recipes[Math.floor(Math.random() * recipes.length)];
+  openRecipe(randomRecipe.id, surpriseButton);
+});
+
+// Reset everything from the empty-results message
+clearFiltersButton.addEventListener("click", function () {
+  searchInput.value = "";
+  selectedSpirit = "All";
+  updateChips();
+  filterRecipes();
+  searchInput.focus();
+});
+
 searchInput.addEventListener("input", filterRecipes);
-spiritFilter.addEventListener("change", filterRecipes);
 sortFilter.addEventListener("change", filterRecipes);
 
 // Show all cocktails alphabetically when the page loads
+buildSpiritChips();
 filterRecipes();
